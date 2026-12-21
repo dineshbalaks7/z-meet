@@ -1,0 +1,2 @@
+import { MeetingList, OpenMeetingForm } from "../components/meetings/MeetingList";
+export function MeetingHistoryPage() { return <div className="meetings-page"><header className="page-intro compact"><span className="eyebrow">THE CONVERSATION CONTINUES</span><h1>Good conversations.{" "}<br/><em>Lasting knowledge.</em></h1><p>Return to a meeting, review its report, or pick up where you left off.</p></header><MeetingList/><OpenMeetingForm/></div>; }

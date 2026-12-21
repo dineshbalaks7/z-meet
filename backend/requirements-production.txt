@@ -1,0 +1,17 @@
+# Pin direct runtime dependencies to the locally installed versions.
+# requirements.txt retains the supported ranges; transitive dependencies resolve at build time.
+-r requirements.txt
+fastapi==0.168.1
+uvicorn==0.57.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+sarvamai==0.1.50
+python-multipart==0.0.34
+python-dotenv==1.2.4
+tzdata==2026.6
+httpx==0.29.0
+langchain-groq==1.2.1
+tiktoken==0.14.0
+langgraph==1.3.3
+google-genai==2.34.0
+qdrant-client==1.20.1

@@ -1,0 +1,5 @@
+import { AudioLines, Check, Database, Download, FileText, LoaderCircle, Sparkles, Video, X } from "lucide-react";
+import type { JobStatus } from "../../types/intelligence";
+export interface ProcessingStage { title: string; status: JobStatus; detail: string }
+const icons = [Video, AudioLines, Download, FileText, Sparkles, Database];
+export function ProcessingTimeline({ stages }: { stages: ProcessingStage[] }) { return <ol className="processing-timeline" aria-label="Meeting processing stages">{stages.map((stage, i) => { const Icon = icons[i] || FileText; return <li className={`processing-stage stage-${stage.status}`} key={stage.title}><span className="stage-icon" aria-hidden="true">{stage.status === "completed" ? <Check size={17}/> : stage.status === "processing" ? <LoaderCircle size={17} className="spin"/> : stage.status === "failed" ? <X size={17}/> : <Icon size={17}/>}</span><div><strong>{stage.title}</strong><span className="stage-status">{stage.status === "pending" ? "Pending" : stage.status === "processing" ? "Processing" : stage.status === "completed" ? "Completed" : "Failed"}</span><p>{stage.detail}</p></div></li>; })}</ol>; }

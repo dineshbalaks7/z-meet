@@ -1,0 +1,3 @@
+import { Link } from "react-router-dom";
+export function Mark({ className = "" }: { className?: string }) { return <svg className={`logo-mark ${className}`} viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="12" fill="currentColor"/><path d="M12 12.5H28L12 27.5H28" stroke="var(--logo-ink, white)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/><path d="M17 19V24M21 15.5V21M25 17V18.5" stroke="var(--logo-ink, white)" strokeWidth="1.5" strokeLinecap="round"/></svg>; }
+export function Logo({ compact = false, to = "/welcome" }: { compact?: boolean; to?: string }) { return <Link className="logo" to={to} aria-label="Z-Meet home"><Mark/>{!compact && <span>Z-Meet<span className="logo-dot">.</span></span>}</Link>; }

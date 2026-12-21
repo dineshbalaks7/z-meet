@@ -1,0 +1,56 @@
+services:
+  - type: web
+    name: z-meet-api
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: python -m pip install -r requirements-production.txt && python -m app.llm.token_budget
+    startCommand: python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/v1/health
+    disk:
+      name: z-meet-data
+      mountPath: /var/data/zmeet
+      sizeGB: 10
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.6
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: APP_ENV
+        value: production
+      - key: PORT
+        value: 8000
+      - key: AUDIO_STORAGE_DIR
+        value: /var/data/zmeet/audio
+      - key: RECORDING_STORAGE_DIR
+        value: /var/data/zmeet/recordings
+      - key: SARVAM_BATCH_OUTPUT_DIR
+        value: /var/data/zmeet/transcripts
+      - key: INTELLIGENCE_STORAGE_DIR
+        value: /var/data/zmeet/intelligence
+      - key: RAG_STORAGE_DIR
+        value: /var/data/zmeet/rag
+      - key: TIKTOKEN_CACHE_DIR
+        value: .cache/tokenizers
+      - key: CORS_ORIGINS
+        sync: false
+      - key: MEETING_TIMEZONE
+        value: Asia/Kolkata
+      - key: MEETING_BAAS_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: EMBEDDING_DIMENSION
+        value: 768
+      - key: QDRANT_COLLECTION
+        value: zmeet_meeting_knowledge
