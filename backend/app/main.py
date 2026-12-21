@@ -82,7 +82,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=config.cors_origins,
+        allow_origins=list(dict.fromkeys([
+            *config.cors_origins,
+            "https://z-meet-sable.vercel.app",
+        ])),
         allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["Accept", "Content-Type"],

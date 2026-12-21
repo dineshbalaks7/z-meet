@@ -20,7 +20,11 @@ class Settings(BaseSettings):
     app_name: str = "Z-Meet API"
     app_env: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
-    cors_origins: list[str] = ["http://localhost:5000", "http://127.0.0.1:5000"]
+    cors_origins: list[str] = [
+        "http://localhost:5000",
+        "http://127.0.0.1:5000",
+        "https://z-meet-sable.vercel.app",
+    ]
     audio_storage_dir: Path = Path("storage/audio")
     recording_storage_dir: Path = Path("data/recordings")
 

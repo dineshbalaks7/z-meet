@@ -31,7 +31,7 @@ services:
       - key: TIKTOKEN_CACHE_DIR
         value: .cache/tokenizers
       - key: CORS_ORIGINS
-        sync: false
+        value: '["https://z-meet-sable.vercel.app"]'
       - key: MEETING_TIMEZONE
         value: Asia/Kolkata
       - key: MEETING_BAAS_API_KEY

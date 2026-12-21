@@ -59,6 +59,19 @@ def test_cors_disallows_unknown_origin(client):
     assert "access-control-allow-origin" not in response.headers
 
 
+def test_deployed_frontend_is_allowed_with_existing_cors_configuration(client):
+    response = client.options(
+        "/api/v1/meeting-rag/ask",
+        headers={
+            "Origin": "https://z-meet-sable.vercel.app",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://z-meet-sable.vercel.app"
+
+
 def test_unexpected_errors_are_sanitized_and_include_cors(app, client):
     @app.get("/test-error", include_in_schema=False)
     def fail():
