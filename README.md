@@ -11,7 +11,7 @@ The frontend and backend run independently. The frontend provides the public lan
 ## Deployment
 
 For the Vercel frontend and Render backend setup, see [DEPLOYMENT.md](DEPLOYMENT.md).
-It includes native Python hosting, persistent storage, Qdrant Cloud, provider settings,
+It includes native Python hosting, persistent storage, self-hosted Qdrant on Render, provider settings,
 and the exact API URL and CORS values to configure.
 
 ## Prerequisites
