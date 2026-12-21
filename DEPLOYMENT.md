@@ -18,11 +18,11 @@ Push the latest changes before deployment. Use New > Blueprint with the root
 | Build Command | bash deploy/build.sh |
 | Start Command | python deploy/start.py |
 | Health Check Path | /api/v1/health |
-| Disk Mount Path | /var/data/zmeet |
+| Storage mode | Temporary (Free plan) |
 
-Use a paid service with a persistent disk and enough RAM for both processes.
-The Blueprint selects Starter and a 10 GB disk; review the cost before creation.
-Increase the instance size if memory usage requires it. Keep one instance/worker:
+The Blueprint selects the Free plan with no disk. Set
+`ZMEET_STORAGE_MODE=ephemeral` on an existing service. Both processes share the
+instance memory; upgrade if Render reports out-of-memory failures. Keep one instance/worker:
 the app uses SQLite files and process-local background queues.
 
 The build installs pinned Python dependencies, downloads official Qdrant v1.20.4
@@ -40,13 +40,14 @@ PYTHON_VERSION=3.14.6
 APP_ENV=production
 PYTHONUNBUFFERED=1
 PORT=8000
+ZMEET_STORAGE_MODE=ephemeral
 TIKTOKEN_CACHE_DIR=.cache/tokenizers
-AUDIO_STORAGE_DIR=/var/data/zmeet/audio
-RECORDING_STORAGE_DIR=/var/data/zmeet/recordings
-SARVAM_BATCH_OUTPUT_DIR=/var/data/zmeet/transcripts
-INTELLIGENCE_STORAGE_DIR=/var/data/zmeet/intelligence
-RAG_STORAGE_DIR=/var/data/zmeet/rag
-QDRANT_STORAGE_DIR=/var/data/zmeet/qdrant
+AUDIO_STORAGE_DIR=data/audio
+RECORDING_STORAGE_DIR=data/recordings
+SARVAM_BATCH_OUTPUT_DIR=data/transcripts
+INTELLIGENCE_STORAGE_DIR=data/intelligence
+RAG_STORAGE_DIR=data/rag
+QDRANT_STORAGE_DIR=data/qdrant
 QDRANT_URL=http://127.0.0.1:6333
 QDRANT_API_KEY=
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
@@ -68,9 +69,13 @@ Remove old `QDRANT__*` settings from Render. Do not deploy the previous separate
 Qdrant service for this setup. Existing services/disks are not deleted by these
 file changes; review them manually before removing any resource.
 
-This starts an empty database. All persistent meeting and Qdrant data lives
-under `/var/data/zmeet`; without the attached disk it will not survive redeploys.
-Back up the disk. Do not migrate old database files while either database is running.
+This starts an empty database in the backend writable `data/` directory.
+Ephemeral mode overrides old `/var/data` environment paths, preventing the
+permission error on Free services. Saved meetings and indexes may be lost on
+restart or redeploy. Free services may also sleep when idle, interrupting background
+meeting work. Use this setup for testing. For persistence, upgrade, attach a disk
+at `/var/data/zmeet`, set `ZMEET_STORAGE_MODE=persistent`, and configure all six
+storage paths under that mount. Do not migrate database files while running.
 
 ## Vercel frontend
 
@@ -93,7 +98,7 @@ to use. Vercel environment changes require a frontend rebuild.
 2. Open `https://YOUR-BACKEND.onrender.com/api/v1/health` and `/docs`.
 3. Open the frontend and refresh `/meetings` and `/assistant` directly.
 4. Run one intended meeting workflow and index the transcript. This uses provider quota.
-5. Restart Render and confirm the report and index remain available.
+5. Expect saved reports and indexes to be temporary on the Free plan.
 
 Health is API liveness, not a test of provider keys or semantic search. The Linux
 binary installer checksum has been verified locally; Linux process startup must

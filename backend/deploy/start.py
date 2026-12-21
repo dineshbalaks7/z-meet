@@ -13,6 +13,26 @@ import urllib.request
 BACKEND = Path(__file__).resolve().parents[1]
 
 
+def storage_environment(environment):
+    environment = environment.copy()
+    mode = environment.get("ZMEET_STORAGE_MODE", "ephemeral")
+    if mode not in {"ephemeral", "persistent"}:
+        raise ValueError("ZMEET_STORAGE_MODE must be ephemeral or persistent")
+    if mode == "ephemeral":
+        root = BACKEND / "data"
+        for key, name in {
+            "AUDIO_STORAGE_DIR": "audio",
+            "RECORDING_STORAGE_DIR": "recordings",
+            "SARVAM_BATCH_OUTPUT_DIR": "transcripts",
+            "INTELLIGENCE_STORAGE_DIR": "intelligence",
+            "RAG_STORAGE_DIR": "rag",
+            "QDRANT_STORAGE_DIR": "qdrant",
+        }.items():
+            environment[key] = str(root / name)
+        print("Using temporary storage: saved meetings and indexes can be lost on restart or redeploy.", flush=True)
+    return environment
+
+
 def stop(process):
     if process.poll() is None:
         process.terminate()
@@ -34,7 +54,7 @@ def run():
         signal.signal(event, request_shutdown)
 
     os.chdir(BACKEND)
-    environment = os.environ.copy()
+    environment = storage_environment(os.environ)
     # Force the bundled database to loopback; only the API is public.
     environment["QDRANT_URL"] = "http://127.0.0.1:6333"
     database_env = {key: value for key, value in environment.items() if not key.startswith("QDRANT__")}

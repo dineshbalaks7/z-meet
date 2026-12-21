@@ -7,6 +7,22 @@ import pytest
 from deploy import start
 
 
+def test_ephemeral_mode_overrides_old_unwritable_disk_paths(tmp_path, monkeypatch):
+    monkeypatch.setattr(start, "BACKEND", tmp_path)
+    source = {"ZMEET_STORAGE_MODE": "ephemeral", "QDRANT_STORAGE_DIR": "/var/data/zmeet/qdrant",
+              "RAG_STORAGE_DIR": "/var/data/zmeet/rag", "GROQ_API_KEY": "test-key"}
+    result = start.storage_environment(source)
+    assert result["QDRANT_STORAGE_DIR"] == str(tmp_path / "data" / "qdrant")
+    assert result["RAG_STORAGE_DIR"] == str(tmp_path / "data" / "rag")
+    assert result["GROQ_API_KEY"] == "test-key"
+    assert source["RAG_STORAGE_DIR"] == "/var/data/zmeet/rag"
+
+
+def test_persistent_mode_preserves_configured_paths():
+    source = {"ZMEET_STORAGE_MODE": "persistent", "QDRANT_STORAGE_DIR": "/var/data/zmeet/qdrant"}
+    assert start.storage_environment(source) == source
+
+
 class Process:
     def __init__(self, result=None):
         self.result = result

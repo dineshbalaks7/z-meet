@@ -2,35 +2,32 @@ services:
   - type: web
     name: z-meet-api
     runtime: python
-    plan: starter
+    plan: free
     rootDir: backend
     buildCommand: bash deploy/build.sh
     startCommand: python deploy/start.py
     healthCheckPath: /api/v1/health
-    maxShutdownDelaySeconds: 60
-    disk:
-      name: z-meet-data
-      mountPath: /var/data/zmeet
-      sizeGB: 10
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.6
       - key: PYTHONUNBUFFERED
         value: "1"
+      - key: ZMEET_STORAGE_MODE
+        value: ephemeral
       - key: APP_ENV
         value: production
       - key: PORT
         value: 8000
       - key: AUDIO_STORAGE_DIR
-        value: /var/data/zmeet/audio
+        value: data/audio
       - key: RECORDING_STORAGE_DIR
-        value: /var/data/zmeet/recordings
+        value: data/recordings
       - key: SARVAM_BATCH_OUTPUT_DIR
-        value: /var/data/zmeet/transcripts
+        value: data/transcripts
       - key: INTELLIGENCE_STORAGE_DIR
-        value: /var/data/zmeet/intelligence
+        value: data/intelligence
       - key: RAG_STORAGE_DIR
-        value: /var/data/zmeet/rag
+        value: data/rag
       - key: TIKTOKEN_CACHE_DIR
         value: .cache/tokenizers
       - key: CORS_ORIGINS
@@ -48,7 +45,7 @@ services:
       - key: QDRANT_URL
         value: http://127.0.0.1:6333
       - key: QDRANT_STORAGE_DIR
-        value: /var/data/zmeet/qdrant
+        value: data/qdrant
       - key: QDRANT_API_KEY
         value: ""
       - key: GEMINI_EMBEDDING_MODEL
