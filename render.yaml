@@ -1,31 +1,13 @@
 services:
   - type: web
-    name: z-meet-qdrant
-    runtime: python
-    plan: starter
-    rootDir: services/qdrant
-    buildCommand: python build.py
-    startCommand: ./qdrant --config-path render-config.yaml
-    healthCheckPath: /readyz
-    disk:
-      name: z-meet-qdrant-data
-      mountPath: /var/data/qdrant
-      sizeGB: 10
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.14.6
-      - key: PORT
-        value: 6333
-      - key: QDRANT__SERVICE__API_KEY
-        generateValue: true
-  - type: web
     name: z-meet-api
     runtime: python
     plan: starter
     rootDir: backend
-    buildCommand: python -m pip install -r requirements-production.txt && python -m app.llm.token_budget
-    startCommand: python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    buildCommand: bash deploy/build.sh
+    startCommand: python deploy/start.py
     healthCheckPath: /api/v1/health
+    maxShutdownDelaySeconds: 60
     disk:
       name: z-meet-data
       mountPath: /var/data/zmeet
@@ -64,12 +46,11 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: QDRANT_URL
-        sync: false
+        value: http://127.0.0.1:6333
+      - key: QDRANT_STORAGE_DIR
+        value: /var/data/zmeet/qdrant
       - key: QDRANT_API_KEY
-        fromService:
-          type: web
-          name: z-meet-qdrant
-          envVarKey: QDRANT__SERVICE__API_KEY
+        value: ""
       - key: GEMINI_EMBEDDING_MODEL
         value: gemini-embedding-001
       - key: EMBEDDING_DIMENSION

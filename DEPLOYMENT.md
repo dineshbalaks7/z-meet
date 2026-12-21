@@ -1,175 +1,109 @@
-# Deploy Z-Meet: Vercel frontend and Render backend
+# Deploy Z-Meet: Vercel frontend, one native Render backend with Qdrant
 
-The browser runs the React application on Vercel and calls the HTTPS API on
-Render. A separate Qdrant service on Render stores semantic vectors; a Render persistent disk stores
-recordings, transcripts, reports, SQLite metadata, keyword search and caches.
-Local development stays at frontend port 5000 and backend port 8000.
+The Render service runs the API on port 8000 and Qdrant privately on
+127.0.0.1:6333. No Docker or Qdrant Cloud account is required. The Vercel
+frontend calls the public Render HTTPS API. Local development remains unchanged.
 
-## 1. Push this checkout to your Git repository
+## Render configuration
 
-Commit the application, `render.yaml`,
-`backend/requirements-production.txt` and `frontend/vercel.json`.
-Do not commit `.env`, provider keys, `backend/data`, audio or virtual environments.
-The included `.gitignore` excludes local configuration and runtime data.
-
-This checkout uses Meeting BaaS for meeting bots. It has no `app/browser`
-Playwright engine. If your previous Render log mentions that engine, verify the
-connected repository and branch before deploying this version.
-
-## 2. Create the Vercel project
-
-Import the repository and set **Root Directory** to `frontend` and **Node.js**
-to `24.x`. The included `vercel.json` selects Vite, runs `npm ci` and
-`npm run build`, publishes `dist`, and rewrites React routes to `index.html`.
-
-Note the production domain assigned to the project, for example
-`https://your-z-meet.vercel.app`. Finish the production deployment after step 3,
-when the backend URL is known. A build without `VITE_API_BASE_URL` fails with
-an explicit configuration error rather than shipping the local API address.
-
-## 3. Deploy the backend on Render
-
-In Render, choose **New > Blueprint**, connect the same repository and branch,
-and select the root `render.yaml`. It creates the native Python web service
-`z-meet-api` and `z-meet-qdrant`, each with its own persistent disk. Both
-services and disks are paid resources; review Render's estimate before creating them.
-
-Provide the prompted environment variables:
-
-| Variable | Value |
-| --- | --- |
-| `CORS_ORIGINS` | JSON array of exact frontend origins, e.g. `["https://your-z-meet.vercel.app"]` |
-| `MEETING_BAAS_API_KEY` | Meeting BaaS key for joining/recording meetings |
-| `SARVAM_API_KEY` | Sarvam transcription key |
-| `GROQ_API_KEY` | Groq key for reports and answers |
-| `GEMINI_API_KEY` | Gemini key for embeddings |
-| `QDRANT_URL` | Your Qdrant Render service HTTPS URL, without `:6333` |
-| `QDRANT_API_KEY` | Automatically copied from the Qdrant service by the Blueprint |
-
-Origins have no path or trailing slash. Add a custom frontend domain to the same
-JSON array when you use one. Preview deployments have different origins: add only
-the specific previews you intend to use, or point previews at a separate backend.
-Do not allow every `*.vercel.app` domain.
-
-The Blueprint pins Python 3.14.6 (matching local verification) and direct runtime
-dependencies. Render starts Uvicorn on `0.0.0.0:$PORT` with one worker and no
-development reloader. Tokenizer data is downloaded during the build and kept
-in `.cache/tokenizers`, so meeting requests do not download it.
-The Blueprint sets `PORT=8000`; the public API URL still uses ordinary HTTPS
-without `:8000`. Health checks use `/api/v1/health`.
-
-If configuring an existing Render service manually, use these settings:
+Push the latest changes before deployment. Use New > Blueprint with the root
+`render.yaml` for automatic configuration, or create a Python web service manually:
 
 | Setting | Value |
 | --- | --- |
+| Repository | dineshbalaks7/z-meet |
+| Branch | main |
 | Runtime | Python 3 |
-| Root Directory | `backend` |
-| Build Command | `python -m pip install -r requirements-production.txt && python -m app.llm.token_budget` |
-| Start Command | `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1` |
-| Health Check Path | `/api/v1/health` |
-| Disk Mount Path | `/var/data/zmeet` |
+| Root Directory | backend |
+| Build Command | bash deploy/build.sh |
+| Start Command | python deploy/start.py |
+| Health Check Path | /api/v1/health |
+| Disk Mount Path | /var/data/zmeet |
 
-Apply **all** environment values from `render.yaml`, including `PYTHON_VERSION`,
-`PORT=8000` and `TIKTOKEN_CACHE_DIR=.cache/tokenizers`. Replace the old start
-command and browser-engine settings. Store every writable meeting directory on
-the persistent disk:
+Use a paid service with a persistent disk and enough RAM for both processes.
+The Blueprint selects Starter and a 10 GB disk; review the cost before creation.
+Increase the instance size if memory usage requires it. Keep one instance/worker:
+the app uses SQLite files and process-local background queues.
+
+The build installs pinned Python dependencies, downloads official Qdrant v1.20.4
+and verifies its SHA-256 checksum, then caches tokenizer data. Startup waits for
+Qdrant readiness before starting the API. If either process exits, the supervisor
+stops the other and exits so Render can restart the service. SIGTERM shuts down
+the API before Qdrant. Only the API binds to 0.0.0.0; Qdrant stays on loopback.
+
+## Render environment variables
+
+Set these values manually, or use the values already in `render.yaml`:
 
 ```dotenv
+PYTHON_VERSION=3.14.6
+APP_ENV=production
+PYTHONUNBUFFERED=1
+PORT=8000
+TIKTOKEN_CACHE_DIR=.cache/tokenizers
 AUDIO_STORAGE_DIR=/var/data/zmeet/audio
 RECORDING_STORAGE_DIR=/var/data/zmeet/recordings
 SARVAM_BATCH_OUTPUT_DIR=/var/data/zmeet/transcripts
 INTELLIGENCE_STORAGE_DIR=/var/data/zmeet/intelligence
 RAG_STORAGE_DIR=/var/data/zmeet/rag
+QDRANT_STORAGE_DIR=/var/data/zmeet/qdrant
+QDRANT_URL=http://127.0.0.1:6333
+QDRANT_API_KEY=
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_DIMENSION=768
+QDRANT_COLLECTION=zmeet_meeting_knowledge
+MEETING_TIMEZONE=Asia/Kolkata
 ```
 
-After deployment, open:
+Add your `MEETING_BAAS_API_KEY`, `SARVAM_API_KEY`, `GROQ_API_KEY` and
+`GEMINI_API_KEY` in Render. Never commit keys or put them in Vercel.
+Set `CORS_ORIGINS=[]` initially if the frontend domain is not known; update it to
+an exact JSON array such as `["https://your-z-meet.vercel.app"]` afterward.
+Origins must not contain paths or trailing slashes.
 
-```text
-https://your-api.onrender.com/api/v1/health
-https://your-api.onrender.com/docs
-```
+The supervisor forces the API to use the bundled loopback Qdrant. A Qdrant API
+key is optional because the database is private to this machine. If you set
+`QDRANT_API_KEY`, the supervisor applies that same key to the database.
+Remove old `QDRANT__*` settings from Render. Do not deploy the previous separate
+Qdrant service for this setup. Existing services/disks are not deleted by these
+file changes; review them manually before removing any resource.
 
-Health confirms process startup; it does not check provider keys or Qdrant.
-Keep one backend instance: the current queues and SQLite repositories are local
-to this process. Deployments can interrupt active work; check operation status
-after a restart before retrying a provider operation.
+This starts an empty database. All persistent meeting and Qdrant data lives
+under `/var/data/zmeet`; without the attached disk it will not survive redeploys.
+Back up the disk. Do not migrate old database files while either database is running.
 
-## Self-hosted Qdrant on Render (no Docker)
+## Vercel frontend
 
-Create/deploy `z-meet-qdrant` first. The Blueprint uses the official Qdrant
-v1.20.4 Linux executable with a pinned SHA-256 checksum and an empty database.
-It generates `QDRANT__SERVICE__API_KEY` and copies that key to the backend.
-After Render assigns the Qdrant service its public HTTPS URL, set backend
-`QDRANT_URL=https://YOUR-QDRANT-SERVICE.onrender.com` and redeploy the backend.
-Use the public HTTPS URL: the backend intentionally rejects non-loopback HTTP.
-TLS is terminated by Render; never send the key over a plain HTTP URL.
-
-For manual creation, choose **New > Web Service**, connect this repository and
-use **Python 3**, root directory `services/qdrant`, build command
-`python build.py`, and start command `./qdrant --config-path render-config.yaml`.
-Set `PYTHON_VERSION=3.14.6`, `PORT=6333`, and
-`QDRANT__SERVICE__API_KEY` to a strong random secret. Attach a persistent disk
-at `/var/data/qdrant`, and use `/readyz` for health checks.
-Set the backend's `QDRANT_API_KEY` to exactly the same secret.
-Do not add this secret to Vercel or commit it to Git.
-
-The Qdrant API is exposed through Render HTTPS and protected by its API key;
-CORS and gRPC are disabled. A missing dashboard/static folder warning is harmless:
-this binary deployment supplies the database API, not the optional dashboard.
-Verify `/readyz` responds successfully and an authenticated `/collections`
-request returns an empty list before indexing your first meeting.
-The Linux executable cannot be run on this Windows development machine; verify
-startup and persistence after Render deploys it.
-
-## 4. Connect and deploy Vercel
-
-In the Vercel project's **Settings > Environment Variables**, set:
+Import the repository, choose root directory `frontend`, Vite, and Node.js 24.x.
+The included `frontend/vercel.json` runs `npm ci` and `npm run build`, publishes
+`dist`, and rewrites React routes to `index.html` for direct page visits.
+Set this environment variable before building:
 
 ```dotenv
-VITE_API_BASE_URL=https://your-api.onrender.com/api/v1
+VITE_API_BASE_URL=https://YOUR-BACKEND.onrender.com/api/v1
 ```
 
-Set this for Production and for any Preview environment you use, then deploy
-or redeploy. Vite embeds this public URL at build time. Provider keys belong
-only in Render; never add them as `VITE_*` variables.
+After Vercel assigns its production domain, update Render `CORS_ORIGINS` with
+that exact origin and redeploy Render. Add only preview/custom origins you intend
+to use. Vercel environment changes require a frontend rebuild.
 
-## 5. Verify the deployed application
+## Verify
 
-1. Open the frontend and confirm that API status is connected.
-2. Open `/meetings` and `/assistant` directly, then refresh each page. The
-   Vercel rewrite must return the application rather than a 404.
-3. Complete one intended meeting workflow, then index its saved transcript.
-   Indexing and answers consume provider quota.
-4. Check that index status completes and semantic search works. Render cannot
-   connect to Qdrant on your computer at `localhost:6333`.
-5. After the first saved meeting, restart the Render service and confirm its
-   transcript, report and index metadata are still present.
+1. Check Render logs for Qdrant readiness followed by API startup.
+2. Open `https://YOUR-BACKEND.onrender.com/api/v1/health` and `/docs`.
+3. Open the frontend and refresh `/meetings` and `/assistant` directly.
+4. Run one intended meeting workflow and index the transcript. This uses provider quota.
+5. Restart Render and confirm the report and index remain available.
 
-Existing local meetings are not uploaded automatically. Back up local data before
-any migration. A new hosted Qdrant collection starts empty; index the transferred
-source meetings on the hosted app. Preserve the same embedding model and vector
-dimension (768) or use a separate collection; never overwrite an incompatible
-collection. Back up the Render disk and Qdrant data independently.
+Health is API liveness, not a test of provider keys or semantic search. The Linux
+binary installer checksum has been verified locally; Linux process startup must
+be confirmed on Render. This checkout uses Meeting BaaS, not a Playwright browser
+engine. If old logs mention `app/browser`, verify the connected repository/branch.
 
-## Access and current limitations
+The application has no login or per-user authorization. Protect both frontend
+and API with an access gateway before hosting private meeting data or exposing
+provider-backed operations publicly. CORS does not provide access control.
 
-This application has no authentication or per-user authorization. Anyone who can
-reach its API can use its endpoints and consume configured provider quota. CORS
-is not access control. Use an access gateway that protects **both** frontend and
-API before hosting private meeting data or exposing provider-backed operations
-to the public. This deployment configuration does not add account security.
-
-## Troubleshooting
-
-| Symptom | Check |
-| --- | --- |
-| Browser cannot reach API | `VITE_API_BASE_URL` includes HTTPS and `/api/v1`; redeploy Vercel after changes |
-| CORS blocked | Render `CORS_ORIGINS` contains the exact Vercel/custom origin as a JSON array |
-| Gemini timeout | Render outbound connectivity and the configured Gemini key/model/quota |
-| Qdrant connection failure | Qdrant Render HTTPS URL and matching service API key; no local PC address |
-| Data disappears on restart | Disk is mounted at `/var/data/zmeet`; all five storage paths match the Blueprint |
-| Playwright executable missing | Confirm repository/branch: this checkout does not use Playwright; do not reuse another revision's start command |
-
-References: [Render Blueprints](https://render.com/docs/blueprint-spec),
-[Render FastAPI hosting](https://render.com/docs/deploy-fastapi), and
-[Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite).
+References: https://render.com/docs/blueprint-spec,
+https://render.com/docs/disks, https://qdrant.tech/documentation/install/,
+and https://vercel.com/docs/frameworks/frontend/vite.

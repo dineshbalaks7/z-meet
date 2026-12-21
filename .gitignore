@@ -33,6 +33,7 @@ backend/storage/audio/*
 tmp/
 output/
 services/qdrant/qdrant
+backend/qdrant
 
 # Editors and operating systems
 .idea/
